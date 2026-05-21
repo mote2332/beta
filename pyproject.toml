@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "capture-beta-recorder"
+version = "0.1.0"
+description = "Cross-platform screen+input recorder shipped to Capture Beta users."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "InsAIghts" }]
+classifiers = [
+    "Private :: Do Not Upload",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+]
+dependencies = [
+    "pynput>=1.7",
+    "mss>=9.0",
+    "pystray>=0.19",
+    "Pillow>=10.0",
+    # Windows-only runtime deps for focus tracking. Pip resolves these to
+    # no-op installs on non-Windows.
+    'pywin32>=306 ; sys_platform == "win32"',
+    'psutil>=5.9 ; sys_platform == "win32"',
+]
+
+[project.scripts]
+capture-beta = "capture_beta.tray_app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"capture_beta" = ["py.typed", "assets/*.png"]

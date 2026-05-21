@@ -1,0 +1,106 @@
+# .github/workflows/build.yml
+#
+# Builds the Capture Beta tray recorder on macOS + Windows runners and
+# publishes a GitHub Release for each capture-beta-v* tag push.
+#
+# Produces:
+#   CaptureBeta-latest-mac.zip       (zipped CaptureBeta.app)
+#   CaptureBeta-latest-windows.zip   (zipped CaptureBeta/ folder)
+#
+# The "-latest-" naming is intentional and load-bearing:
+# capability_server's /api/beta-recorder/download/{platform} route
+# redirects to
+#   ${CAPTURE_BETA_RELEASES_URL}/CaptureBeta-latest-{platform}.zip
+# which resolves to whichever release is the GitHub "Latest" one in
+# this (public) repo.
+#
+# Triggers:
+#   - push tag capture-beta-v*  → builds + uploads to a GitHub Release
+#                                 for that tag in this repo. Uses the
+#                                 default GITHUB_TOKEN (no PAT needed
+#                                 since the workflow + release live in
+#                                 the same repo).
+#   - workflow_dispatch         → builds only, no release.
+
+name: capture-beta-build
+
+on:
+  push:
+    tags:
+      - 'capture-beta-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write  # required to create the release
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: mac
+            artifact_name: CaptureBeta-latest-mac.zip
+          - os: windows-latest
+            platform: windows
+            artifact_name: CaptureBeta-latest-windows.zip
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: build/requirements-build.txt
+
+      - name: Install build deps
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r build/requirements-build.txt
+
+      - name: Run PyInstaller
+        shell: bash
+        working-directory: build
+        run: |
+          pyinstaller CaptureBeta.spec --clean --noconfirm
+
+      - name: Package (macOS)
+        if: matrix.platform == 'mac'
+        working-directory: build/dist
+        run: |
+          zip -r -y "../${{ matrix.artifact_name }}" CaptureBeta.app
+
+      - name: Package (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        working-directory: build/dist
+        run: |
+          Compress-Archive `
+            -Path CaptureBeta/* `
+            -DestinationPath "../${{ matrix.artifact_name }}" `
+            -Force
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: build/${{ matrix.artifact_name }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload to GitHub Release (tag push only)
+        if: startsWith(github.ref, 'refs/tags/capture-beta-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: build/${{ matrix.artifact_name }}
+          fail_on_unmatched_files: true
+          prerelease: false
+          make_latest: 'true'

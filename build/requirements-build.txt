@@ -1,0 +1,24 @@
+# Build-time deps for packaging the Capture Beta recorder tray app.
+# Install into a clean venv before running pyinstaller, on each target OS.
+#
+#   python -m venv .venv-build
+#   source .venv-build/bin/activate           (macOS / Linux)
+#   .venv-build\Scripts\activate              (Windows)
+#   pip install -r requirements-build.txt
+#   pyinstaller CaptureBeta.spec --clean --noconfirm
+
+pyinstaller>=6.4
+pystray>=0.19
+Pillow>=10.0
+pynput>=1.7
+mss>=9.0
+# Bundled CA cert store. PyInstaller-frozen Python on macOS doesn't
+# inherit the system trust store, so urllib HTTPS calls fail with
+# SSL: CERTIFICATE_VERIFY_FAILED. uploader.py points SSL_CERT_FILE
+# at certifi.where() at startup so urllib can verify TLS certs.
+certifi>=2024.0
+
+# Windows-only deps for focus tracking. Harmless on macOS but you can
+# skip them there if you prefer a tighter install.
+pywin32>=306 ; sys_platform == "win32"
+psutil>=5.9  ; sys_platform == "win32"
